@@ -9,6 +9,7 @@ namespace OurSonic {
 
 class ChunkWorld {
 public:
+    void clear();
     void createDemoWorld(SDL_Renderer* renderer);
     void render(SDL_Renderer* renderer, float cameraX, float cameraY,
                 float zoom) const;
