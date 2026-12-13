@@ -23,7 +23,7 @@ complete payload before replacing the active world.
 ## Editor controls
 - Left mouse: paint a yellow pixel and mark it solid.
 - Key 1: pixel paint tool.
-- Key 2: collision toggle tool (red means solid; transparent means empty).
+- Key 2: collision toggle tool (red means solid; transparent means empty).\n- Key 3: surface-angle tool (each click rotates the pixel angle by 8/256 of a turn).
 - Arrow keys: move camera.
 - Mouse wheel: zoom.
 - F5: save to level.oscn in the working directory.
