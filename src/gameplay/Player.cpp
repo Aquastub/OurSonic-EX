@@ -74,7 +74,7 @@ void Player::update(const ChunkWorld& world,const PlayerInput& input,double dt){
  }else if(normalVelocity<0){
   auto headA=cast(world,resolvedX-tx*halfTangent-nx*halfNormal,resolvedY-ty*halfTangent-ny*halfNormal,-nx,-ny,24);
   auto headB=cast(world,resolvedX+tx*halfTangent-nx*halfNormal,resolvedY+ty*halfTangent-ny*halfNormal,-nx,-ny,24);
-  if((headA.hit&&headA.distance<=std::max(1,int(std::ceil(-normalVelocity*frame))))||(headB.hit&&headB.distance<=std::max(1,int(std::ceil(-normalVelocity*frame))))){resolvedX=x_;resolvedY=y_;xSpeed_-=normalVelocity*nx;ySpeed_-=normalVelocity*ny;}
+  if((headA.hit&&headA.distance<=std::max(1,int(std::ceil(-normalVelocity*frame))))||(headB.hit&&headB.distance<=std::max(1,int(std::ceil(-normalVelocity*frame)))) ){xSpeed_-=normalVelocity*nx;ySpeed_-=normalVelocity*ny;}
   grounded_=false;
  }
  x_=resolvedX;y_=resolvedY;
