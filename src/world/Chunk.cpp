@@ -10,6 +10,10 @@ Chunk::Chunk(int worldX, int worldY)
       collision_(Width * Height, 0),
       angles_(Width * Height, 0) {}
 
+Chunk::~Chunk() {
+    if (texture_) SDL_DestroyTexture(texture_);
+}
+
 bool Chunk::inBounds(int x, int y) {
     return x >= 0 && y >= 0 && x < Width && y < Height;
 }
