@@ -18,6 +18,8 @@ FetchContent_MakeAvailable(SDL3)
 add_executable(oursonic
     src/main.cpp
     src/engine/Game.cpp
+    src/world/Chunk.cpp
+    src/world/ChunkWorld.cpp
 )
 target_include_directories(oursonic PRIVATE src)
 target_link_libraries(oursonic PRIVATE SDL3::SDL3)
