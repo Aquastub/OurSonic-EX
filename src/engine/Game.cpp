@@ -74,6 +74,7 @@ void Game::render() {
 }
 
 void Game::shutdown() {
+    world_.clear();
     if (renderer_) SDL_DestroyRenderer(renderer_);
     if (window_) SDL_DestroyWindow(window_);
     renderer_ = nullptr;
