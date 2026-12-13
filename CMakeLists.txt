@@ -17,6 +17,7 @@ FetchContent_MakeAvailable(SDL3)
 
 add_executable(oursonic
     src/main.cpp
+    src/gameplay/Player.cpp
     src/engine/Game.cpp
     src/world/Chunk.cpp
     src/world/ChunkWorld.cpp
