@@ -1,5 +1,6 @@
 #pragma once
-#include "world/ChunkWorld.hpp"\n#include "gameplay/Player.hpp"
+#include "world/ChunkWorld.hpp"
+#include "gameplay/Player.hpp"
 #include <SDL3/SDL.h>
 #include <string>
 namespace OurSonic {
