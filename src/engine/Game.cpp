@@ -11,13 +11,15 @@ bool Game::initialize() {
     }
 
     if (!SDL_CreateWindowAndRenderer(
-            "OurSonic EX", 960, 540, SDL_WINDOW_RESIZABLE,
+            "OurSonic EX — Chunk Edition", 960, 540, SDL_WINDOW_RESIZABLE,
             &window_, &renderer_)) {
         SDL_Log("SDL_CreateWindowAndRenderer: %s", SDL_GetError());
+        SDL_Quit();
         return false;
     }
 
     SDL_SetRenderVSync(renderer_, 1);
+    world_.createDemoWorld(renderer_);
     running_ = true;
     return true;
 }
@@ -47,26 +49,27 @@ void Game::run() {
 void Game::processEvents() {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
-        if (event.type == SDL_EVENT_QUIT) {
+        if (event.type == SDL_EVENT_QUIT ||
+            (event.type == SDL_EVENT_KEY_DOWN &&
+             event.key.key == SDLK_ESCAPE)) {
             running_ = false;
         }
-        if (event.type == SDL_EVENT_KEY_DOWN &&
-            event.key.key == SDLK_ESCAPE) {
-            running_ = false;
+
+        if (event.type == SDL_EVENT_MOUSE_WHEEL) {
+            zoom_ = std::clamp(zoom_ + event.wheel.y * 0.15F, 0.5F, 5.0F);
         }
     }
 }
 
 void Game::update(double deltaSeconds) {
-    // Simulation updates will run at a fixed 60 Hz.
     (void)deltaSeconds;
 }
 
 void Game::render() {
-    SDL_SetRenderDrawColor(renderer_, 18, 22, 34, 255);
+    SDL_SetRenderDrawColor(renderer_, 104, 177, 232, 255);
     SDL_RenderClear(renderer_);
 
-    // The level renderer and editor viewport will be added here.
+    world_.render(renderer_, cameraX_, cameraY_, zoom_);
     SDL_RenderPresent(renderer_);
 }
 
