@@ -1,85 +1,21 @@
 #include "engine/Game.hpp"
-
 #include <algorithm>
-
+#include <cmath>
 namespace OurSonic {
-
-bool Game::initialize() {
-    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD)) {
-        SDL_Log("SDL_Init: %s", SDL_GetError());
-        return false;
-    }
-
-    if (!SDL_CreateWindowAndRenderer(
-            "OurSonic EX — Chunk Edition", 960, 540, SDL_WINDOW_RESIZABLE,
-            &window_, &renderer_)) {
-        SDL_Log("SDL_CreateWindowAndRenderer: %s", SDL_GetError());
-        SDL_Quit();
-        return false;
-    }
-
-    SDL_SetRenderVSync(renderer_, 1);
-    world_.createDemoWorld(renderer_);
-    running_ = true;
-    return true;
+bool Game::initialize(){if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_GAMEPAD)){SDL_Log("SDL_Init: %s",SDL_GetError());return false;}
+ if(!SDL_CreateWindowAndRenderer("OurSonic EX — Chunk Editor",960,540,SDL_WINDOW_RESIZABLE,&window_,&renderer_)){SDL_Log("Window creation failed: %s",SDL_GetError());SDL_Quit();return false;}SDL_SetRenderVSync(renderer_,1);world_.createDemoWorld(renderer_);running_=true;return true;}
+void Game::run(){constexpr double step=1.0/60.0;double acc=0;Uint64 prev=SDL_GetPerformanceCounter();double freq=double(SDL_GetPerformanceFrequency());while(running_){Uint64 now=SDL_GetPerformanceCounter();acc+=std::min(double(now-prev)/freq,.25);prev=now;processEvents();while(acc>=step){update(step);acc-=step;}render();}}
+void Game::processEvents(){SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_EVENT_QUIT||(e.type==SDL_EVENT_KEY_DOWN&&e.key.key==SDLK_ESCAPE)){running_=false;continue;}
+ if(e.type==SDL_EVENT_KEY_DOWN&&!e.key.repeat){switch(e.key.key){case SDLK_1:tool_=Tool::Paint;SDL_Log("Tool: pixel paint");break;case SDLK_2:tool_=Tool::Collision;SDL_Log("Tool: collision");break;
+ case SDLK_F5:SDL_Log(world_.save(projectPath_)?"Project saved":"Project save failed");break;case SDLK_F9:SDL_Log(world_.load(projectPath_,renderer_)?"Project loaded":"Project load failed");break;
+ case SDLK_LEFT:cameraX_-=64;break;case SDLK_RIGHT:cameraX_+=64;break;case SDLK_UP:cameraY_-=64;break;case SDLK_DOWN:cameraY_+=64;break;default:break;}}
+ if(e.type==SDL_EVENT_MOUSE_WHEEL)zoom_=std::clamp(zoom_+e.wheel.y*.15F,.5F,6.F);
+ if(e.type==SDL_EVENT_MOUSE_BUTTON_DOWN&&e.button.button==SDL_BUTTON_LEFT)editAtScreen(e.button.x,e.button.y);
+ if(e.type==SDL_EVENT_MOUSE_MOTION&&(e.motion.state&SDL_BUTTON_LMASK))editAtScreen(e.motion.x,e.motion.y);
+}}
+void Game::editAtScreen(float sx,float sy){int wx=int(std::floor(sx/zoom_+cameraX_)),wy=int(std::floor(sy/zoom_+cameraY_));Chunk& c=world_.ensureChunkAt(wx,wy);int x=wx-c.worldX(),y=wy-c.worldY();
+ if(tool_==Tool::Paint){c.setPixel(x,y,255,210,64);c.setCollision(x,y,true);}else{bool solid=!c.isSolid(x,y);c.setCollision(x,y,solid);if(solid)c.setPixel(x,y,255,80,80);else c.setPixel(x,y,0,0,0,0);}c.upload(renderer_);}
+void Game::update(double dt){(void)dt;}
+void Game::render(){SDL_SetRenderDrawColor(renderer_,104,177,232,255);SDL_RenderClear(renderer_);world_.render(renderer_,cameraX_,cameraY_,zoom_);SDL_RenderPresent(renderer_);}
+void Game::shutdown(){world_.clear();if(renderer_)SDL_DestroyRenderer(renderer_);if(window_)SDL_DestroyWindow(window_);renderer_=nullptr;window_=nullptr;SDL_Quit();}
 }
-
-void Game::run() {
-    constexpr double fixedStep = 1.0 / 60.0;
-    double accumulator = 0.0;
-    Uint64 previous = SDL_GetPerformanceCounter();
-    const double frequency = static_cast<double>(SDL_GetPerformanceFrequency());
-
-    while (running_) {
-        const Uint64 current = SDL_GetPerformanceCounter();
-        const double frameTime = std::min(
-            static_cast<double>(current - previous) / frequency, 0.25);
-        previous = current;
-        accumulator += frameTime;
-
-        processEvents();
-        while (accumulator >= fixedStep) {
-            update(fixedStep);
-            accumulator -= fixedStep;
-        }
-        render();
-    }
-}
-
-void Game::processEvents() {
-    SDL_Event event;
-    while (SDL_PollEvent(&event)) {
-        if (event.type == SDL_EVENT_QUIT ||
-            (event.type == SDL_EVENT_KEY_DOWN &&
-             event.key.key == SDLK_ESCAPE)) {
-            running_ = false;
-        }
-
-        if (event.type == SDL_EVENT_MOUSE_WHEEL) {
-            zoom_ = std::clamp(zoom_ + event.wheel.y * 0.15F, 0.5F, 5.0F);
-        }
-    }
-}
-
-void Game::update(double deltaSeconds) {
-    (void)deltaSeconds;
-}
-
-void Game::render() {
-    SDL_SetRenderDrawColor(renderer_, 104, 177, 232, 255);
-    SDL_RenderClear(renderer_);
-
-    world_.render(renderer_, cameraX_, cameraY_, zoom_);
-    SDL_RenderPresent(renderer_);
-}
-
-void Game::shutdown() {
-    world_.clear();
-    if (renderer_) SDL_DestroyRenderer(renderer_);
-    if (window_) SDL_DestroyWindow(window_);
-    renderer_ = nullptr;
-    window_ = nullptr;
-    SDL_Quit();
-}
-
-} // namespace OurSonic
