@@ -1,50 +1,43 @@
 # OurSonic EX — C++ Chunk Edition
 
-A native C++20 rebuild of OurSonic EX. The new world model is **chunk-only**:
-chunks are the fundamental units of terrain storage, rendering, and collision.
-There is no tile, tile-piece, or block system in the new engine.
+Native C++20 rebuild. The engine and editor are chunk-only: no tile, tile-piece,
+block, or tile-atlas representation is used.
 
-## World architecture
+## Chunk model
+- 128 × 128 world-pixel chunks.
+- Direct RGBA pixel storage.
+- Independent per-pixel collision and surface-angle arrays.
+- Chunks are SDL textures and world-coordinate storage/streaming units.
 
-- Each chunk is a 128 × 128 world-pixel region.
-- A chunk owns a contiguous RGBA pixel buffer for its visual terrain.
-- Collision solidity and surface-angle samples are stored directly per pixel.
-- Chunks are positioned in world coordinates and rendered as SDL textures.
-- The world queries chunks by world position; chunk boundaries are storage and
-  streaming boundaries, not visible grid cells.
-- No tile IDs, tile atlas, tile pieces, block definitions, or tile composition.
+## OSCN project format
+Version 1 binary layout:
+1. Four-byte OSCN signature.
+2. 32-bit format version.
+3. 32-bit chunk count.
+4. For each chunk: signed 32-bit world X and Y, RGBA bytes, collision bytes,
+   then angle bytes.
 
-The original JavaScript project used a hierarchy of tiles, tile pieces, and
-chunks. This rewrite deliberately removes that hierarchy and uses chunks as
-direct data containers. Original level files remain reference material; they
-will need a converter into the new chunk format rather than being used as the
-runtime representation.
+The loader checks the signature, version, chunk count, chunk alignment, and
+complete payload before replacing the active world.
 
-## Current foundation
+## Editor controls
+- Left mouse: paint a yellow pixel and mark it solid.
+- Key 1: pixel paint tool.
+- Key 2: collision toggle tool (red means solid; transparent means empty).
+- Arrow keys: move camera.
+- Mouse wheel: zoom.
+- F5: save to level.oscn in the working directory.
+- F9: load level.oscn.
+- Escape: quit.
 
-- C++20 and SDL3
-- Resizable native window and fixed 60 Hz simulation loop
-- Chunk storage, per-pixel visual data, solidity and angle data
-- SDL texture upload and chunk rendering
-- Procedural terrain to exercise the chunk renderer
+The editor foundation now supports pixel editing, collision editing, camera
+navigation, zoom, and native project save/load. Visual panels and a native
+file picker remain future work.
 
 ## Build
+Requires CMake 3.24+, a C++20 compiler, and Git. SDL3 is fetched automatically.
 
-Requirements: CMake 3.24+, a C++20 compiler, and Git. SDL3 is fetched automatically.
+    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+    cmake --build build --config Release
 
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release
-```
-
-## Next milestones
-
-1. Chunk file format and level importer
-2. Chunk-aware collision queries and Sonic movement
-3. Camera tracking and streaming for large levels
-4. Chunk painting, selection, resizing, and collision editing
-5. Animated chunk layers, parallax, and object placement
-6. Project serialization and editor interface
-
-The original implementation remains on `master` as a reference. Development
-continues on `cpp-rewrite`.
+The original JavaScript project remains on master as reference material.
