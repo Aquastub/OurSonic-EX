@@ -15,6 +15,10 @@ public:
     static constexpr int Height = 128;
 
     Chunk(int worldX, int worldY);
+    ~Chunk();
+
+    Chunk(const Chunk&) = delete;
+    Chunk& operator=(const Chunk&) = delete;
 
     void setPixel(int x, int y, std::uint8_t r, std::uint8_t g,
                   std::uint8_t b, std::uint8_t a = 255);
