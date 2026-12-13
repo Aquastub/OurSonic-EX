@@ -39,8 +39,7 @@ void Player::update(const ChunkWorld& world,const PlayerInput& input,double dt){
  }else{
   if(input.left&&!input.right)xSpeed_-=air*frame;
   if(input.right&&!input.left)xSpeed_+=air*frame;
-  xSpeed_=std::clamp(xSpeed_,-top,top);ySpeed_+=gravity*frame*ny;
-  if(mode_!=RotationMode::Floor)ySpeed_+=gravity*frame*ny;
+  xSpeed_=std::clamp(xSpeed_,-top,top);xSpeed_+=gravity*frame*nx;ySpeed_+=gravity*frame*ny;
  }
  jumpWasDown_=input.jump;
  // Four-direction sensor bank: two floor, two ceiling, two left-wall, two right-wall probes.
@@ -53,13 +52,32 @@ void Player::update(const ChunkWorld& world,const PlayerInput& input,double dt){
  sensors_[5]=cast(world,nextX-9,nextY+10,-1,0,18);
  sensors_[6]=cast(world,nextX+9,nextY-10,1,0,18);
  sensors_[7]=cast(world,nextX+9,nextY+10,1,0,18);
- // Resolve movement along the current surface tangent against both side sensors.
- if(xSpeed_>0&&sensors_[6].hit&&sensors_[6].distance<=std::max(1,int(std::ceil(xSpeed_*frame)))){x_=float(sensors_[6].x)-RadiusX-.01F;xSpeed_=0;if(grounded_)groundSpeed_=0;} 
- else if(xSpeed_<0&&sensors_[4].hit&&sensors_[4].distance<=std::max(1,int(std::ceil(-xSpeed_*frame)))){x_=float(sensors_[4].x)+RadiusX+.01F;xSpeed_=0;if(grounded_)groundSpeed_=0;}
- else x_=nextX;
- if(ySpeed_<0&&sensors_[2].hit&&sensors_[3].hit&&sensors_[2].distance<=std::max(1,int(std::ceil(-ySpeed_*frame)))){y_=float(std::max(sensors_[2].y,sensors_[3].y))+RadiusY+.01F;ySpeed_=0;}
- else if(ySpeed_>0&&sensors_[0].hit&&sensors_[1].hit&&sensors_[0].distance<=std::max(1,int(std::ceil(ySpeed_*frame)))){y_=float(std::min(sensors_[0].y,sensors_[1].y))-RadiusY-.01F;ySpeed_=0;grounded_=true;const auto a=sensors_[sensors_[0].distance<=sensors_[1].distance?0:1].angle;angle_=float(a);mode_=modeForAngle(a);if(mode_!=RotationMode::Floor){int ntx,nty,nnx,nny;basis(mode_,ntx,nty,nnx,nny);groundSpeed_=xSpeed_*ntx+ySpeed_*nty;}}
- else {y_=nextY;if(std::abs(ySpeed_)>.001F)grounded_=false;}
+ // Resolve the active surface using two tangent-offset normal probes and two side probes.
+ int tx,ty,nx,ny;basis(mode_,tx,ty,nx,ny);
+ const float halfTangent=7.0F;
+ const float halfNormal=(mode_==RotationMode::Floor||mode_==RotationMode::Ceiling)?18.0F:9.0F;
+ float resolvedX=nextX,resolvedY=nextY;
+ const float tangentVelocity=xSpeed_*tx+ySpeed_*ty;
+ const float normalVelocity=xSpeed_*nx+ySpeed_*ny;
+ auto sideA=cast(world,nextX-tx*halfTangent+nx*halfNormal,nextY-ty*halfTangent+ny*halfNormal,tx,ty,18);
+ auto sideB=cast(world,nextX+tx*halfTangent+nx*halfNormal,nextY+ty*halfTangent+ny*halfNormal,tx,ty,18);
+ if(tangentVelocity>0&&sideA.hit&&sideA.distance<=std::max(1,int(std::ceil(tangentVelocity*frame)))){resolvedX=float(sideA.x)-tx*halfTangent-.01F*tx;resolvedY=float(sideA.y)-ty*halfTangent-.01F*ty;xSpeed_=ySpeed_=0;if(grounded_)groundSpeed_=0;}
+ else if(tangentVelocity<0&&sideB.hit&&sideB.distance<=std::max(1,int(std::ceil(-tangentVelocity*frame)))){resolvedX=float(sideB.x)+tx*halfTangent+.01F*tx;resolvedY=float(sideB.y)+ty*halfTangent+.01F*ty;xSpeed_=ySpeed_=0;if(grounded_)groundSpeed_=0;}
+ if(normalVelocity>0){
+  auto surfaceA=cast(world,resolvedX-tx*halfTangent+nx*halfNormal,resolvedY-ty*halfTangent+ny*halfNormal,nx,ny,24);
+  auto surfaceB=cast(world,resolvedX+tx*halfTangent+nx*halfNormal,resolvedY+ty*halfTangent+ny*halfNormal,nx,ny,24);
+  SensorHit best=!surfaceA.hit?surfaceB:(!surfaceB.hit?surfaceA:(surfaceA.distance<=surfaceB.distance?surfaceA:surfaceB));
+  if(best.hit&&best.distance<=std::max(1,int(std::ceil(normalVelocity*frame))+1)){
+   resolvedX=float(best.x)-nx*halfNormal;resolvedY=float(best.y)-ny*halfNormal;xSpeed_-=normalVelocity*nx;ySpeed_-=normalVelocity*ny;grounded_=true;angle_=float(best.angle);mode_=modeForAngle(best.angle);
+   int ntx,nty,nnx,nny;basis(mode_,ntx,nty,nnx,nny);groundSpeed_=xSpeed_*ntx+ySpeed_*nty;
+  }else grounded_=false;
+ }else if(normalVelocity<0){
+  auto headA=cast(world,resolvedX-tx*halfTangent-nx*halfNormal,resolvedY-ty*halfTangent-ny*halfNormal,-nx,-ny,24);
+  auto headB=cast(world,resolvedX+tx*halfTangent-nx*halfNormal,resolvedY+ty*halfTangent-ny*halfNormal,-nx,-ny,24);
+  if((headA.hit&&headA.distance<=std::max(1,int(std::ceil(-normalVelocity*frame))))||(headB.hit&&headB.distance<=std::max(1,int(std::ceil(-normalVelocity*frame))))){resolvedX=x_;resolvedY=y_;xSpeed_-=normalVelocity*nx;ySpeed_-=normalVelocity*ny;}
+  grounded_=false;
+ }else grounded_=false;
+ x_=resolvedX;y_=resolvedY;
  // Probe the active surface normal so all four rotation modes can stay attached to their surface.
  basis(mode_,tx,ty,nx,ny);
  if(grounded_){
