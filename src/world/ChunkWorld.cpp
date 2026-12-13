@@ -5,8 +5,12 @@
 
 namespace OurSonic {
 
-void ChunkWorld::createDemoWorld(SDL_Renderer* renderer) {
+void ChunkWorld::clear() {
     chunks_.clear();
+}
+
+void ChunkWorld::createDemoWorld(SDL_Renderer* renderer) {
+    clear();
 
     // A small continuous pixel terrain demonstrates the chunk pipeline.
     // Each chunk owns its own pixel/collision arrays; boundaries do not
