@@ -53,7 +53,7 @@ void Player::update(const ChunkWorld& world,const PlayerInput& input,double dt){
  sensors_[6]=cast(world,nextX+9,nextY-10,1,0,18);
  sensors_[7]=cast(world,nextX+9,nextY+10,1,0,18);
  // Resolve the active surface using two tangent-offset normal probes and two side probes.
- int tx,ty,nx,ny;basis(mode_,tx,ty,nx,ny);
+ basis(mode_,tx,ty,nx,ny);
  const float halfTangent=7.0F;
  const float halfNormal=(mode_==RotationMode::Floor||mode_==RotationMode::Ceiling)?18.0F:9.0F;
  float resolvedX=nextX,resolvedY=nextY;
@@ -76,7 +76,7 @@ void Player::update(const ChunkWorld& world,const PlayerInput& input,double dt){
   auto headB=cast(world,resolvedX+tx*halfTangent-nx*halfNormal,resolvedY+ty*halfTangent-ny*halfNormal,-nx,-ny,24);
   if((headA.hit&&headA.distance<=std::max(1,int(std::ceil(-normalVelocity*frame))))||(headB.hit&&headB.distance<=std::max(1,int(std::ceil(-normalVelocity*frame))))){resolvedX=x_;resolvedY=y_;xSpeed_-=normalVelocity*nx;ySpeed_-=normalVelocity*ny;}
   grounded_=false;
- }else grounded_=false;
+ }
  x_=resolvedX;y_=resolvedY;
  // Probe the active surface normal so all four rotation modes can stay attached to their surface.
  basis(mode_,tx,ty,nx,ny);
