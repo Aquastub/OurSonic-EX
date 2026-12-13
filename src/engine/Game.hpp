@@ -1,29 +1,15 @@
 #pragma once
-
 #include "world/ChunkWorld.hpp"
-
 #include <SDL3/SDL.h>
-
+#include <string>
 namespace OurSonic {
-
 class Game {
-public:
-    bool initialize();
-    void run();
-    void shutdown();
-
+public: bool initialize();void run();void shutdown();
 private:
-    void processEvents();
-    void update(double deltaSeconds);
-    void render();
-
-    SDL_Window* window_ = nullptr;
-    SDL_Renderer* renderer_ = nullptr;
-    bool running_ = false;
-    ChunkWorld world_;
-    float cameraX_ = 0.0F;
-    float cameraY_ = 0.0F;
-    float zoom_ = 2.0F;
+ void processEvents();void update(double);void render();void editAtScreen(float,float);
+ SDL_Window* window_=nullptr;SDL_Renderer* renderer_=nullptr;bool running_=false;ChunkWorld world_;
+ float cameraX_=0,cameraY_=0,zoom_=2;
+ enum class Tool{Paint,Collision};Tool tool_=Tool::Paint;
+ std::string projectPath_="level.oscn";
 };
-
-} // namespace OurSonic
+}
