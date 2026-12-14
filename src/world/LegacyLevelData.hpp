@@ -125,9 +125,9 @@ struct LevelData {
     std::vector<RingPosition> rings;
     std::vector<ObjectRecord> objects;
 
-    std::vector<std::uint8_t> collisionIndexes1Encoded;
-    std::vector<std::uint8_t> collisionIndexes2Encoded;
-    std::vector<std::uint8_t> anglesEncoded;
+    std::string collisionIndexes1Encoded;
+    std::string collisionIndexes2Encoded;
+    std::string anglesEncoded;
     std::vector<HeightMapEntry> heightMaps;
     std::vector<HeightMapEntry> rotatedHeightMaps;
 
