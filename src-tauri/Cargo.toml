@@ -1,0 +1,16 @@
+[package]
+name = "our-sonic"
+version = "0.1.0"
+description = "Our Sonic"
+authors = ["Aquastub"]
+edition = "2021"
+
+[lib]
+name = "our_sonic_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
