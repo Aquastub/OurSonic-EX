@@ -30,9 +30,25 @@ complete payload before replacing the active world.
 - F9: load level.oscn.
 - Escape: quit.
 
-The editor foundation now supports pixel editing, collision editing, camera
-navigation, zoom, and native project save/load. Visual panels and a native
-file picker remain future work.
+The editor foundation supports pixel editing, collision editing, camera navigation,
+zoom, and native project save/load.
+
+## Android
+An SDL3 Android application lives in `android/`. It builds a landscape APK for
+`arm64-v8a` and `armeabi-v7a`, starts directly in gameplay, follows the player
+with the camera, and provides multitouch LEFT, RIGHT, DOWN, and JUMP controls.
+Touching the world while in editor mode paints at the touched location. Project
+files are saved in the app's private SDL preference directory.
+
+Open the `android/` folder in Android Studio with Android SDK 35, NDK
+27.2.12479018, and CMake 3.31.0 installed, or build from a machine with Gradle 8.9:
+
+    gradle -p android assembleDebug
+
+The debug APK is written to
+`android/app/build/outputs/apk/debug/app-debug.apk`.
+The SDL Android Java runtime is vendored from SDL 3.2.10 under its zlib license.
+
 
 ## Build
 Requires CMake 3.24+, a C++20 compiler, and Git. SDL3 is fetched automatically.
