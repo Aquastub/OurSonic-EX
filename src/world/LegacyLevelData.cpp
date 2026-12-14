@@ -6,7 +6,7 @@ namespace OurSonic::LegacyLevel {
 
 bool hasValidCoreLayout(const LevelData& level) noexcept {
     if (level.foregroundWidth == 0 || level.foregroundHeight == 0) return false;
-    if (level.backgroundWidth == 0 || level.backgroundHeight == 0) return false;
+    if ((level.backgroundWidth == 0) != (level.backgroundHeight == 0)) return false;
 
     for (const auto& chunk : level.chunks) {
         for (const auto& cell : chunk) {
