@@ -95,7 +95,7 @@ void Player::update(const ChunkWorld& world,const PlayerInput& in,double dt){
 void Player::render(SDL_Renderer* r,float cx,float cy,float z)const{
  if(!r)return;const float halfN=rolling_?9.0F:18.0F,halfT=rolling_?9.0F:9.0F;const Basis b=basis(angle_);
  const float px[4]={-halfT,halfT,halfT,-halfT},py[4]={-halfN,-halfN,halfN,halfN};
- SDL_Vertex v[4];for(int i=0;i<4;++i){v[i].position={(x_+b.tx*px[i]+b.nx*py[i]-cx)*z,(y_+b.ty*px[i]+b.ny*py[i]-cy)*z};v[i].color={25,91,220,255};v[i].tex_coord={0,0};}
+ SDL_Vertex v[4];for(int i=0;i<4;++i){v[i].position={(x_+b.tx*px[i]+b.nx*py[i]-cx)*z,(y_+b.ty*px[i]+b.ny*py[i]-cy)*z};v[i].color={0.10F,0.36F,0.86F,1.0F};v[i].tex_coord={0,0};}
  const int indices[6]={0,1,2,0,2,3};SDL_RenderGeometry(r,nullptr,v,4,indices,6);
  for(const auto& s:sensors_)if(s.hit){SDL_FRect dot{(s.x-cx)*z,(s.y-cy)*z,std::max(2.0F,z*2),std::max(2.0F,z*2)};SDL_SetRenderDrawColor(r,40,230,90,255);SDL_RenderFillRect(r,&dot);}
 }
