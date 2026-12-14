@@ -6,10 +6,11 @@
   "scripts": {
     "tauri": "tauri",
     "prepare:web": "node scripts/prepare-web.js",
-    "dev": "npm run prepare:web && tauri dev",
-    "build": "npm run prepare:web && tauri build",
-    "android:init": "tauri android init",
-    "android:build": "npm run prepare:web && tauri android build --apk"
+    "prepare:icons": "tauri icon src-tauri/icons/app.svg",
+    "dev": "npm run prepare:web && npm run prepare:icons && tauri dev",
+    "build": "npm run prepare:web && npm run prepare:icons && tauri build",
+    "android:init": "npm run prepare:icons && tauri android init",
+    "android:build": "npm run prepare:web && npm run prepare:icons && tauri android build --apk"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0"
