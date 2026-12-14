@@ -1,0 +1,28 @@
+(function(global){"use strict";
+var DB="oursonic-app",STORE="documents";
+var levels=["Angel Island Zone Act 1 Intro","Angel Island Zone Act 1","Angel Island Zone Act 2 Ship","Angel Island Zone Act 2","Azure Lake Zone","Balloon Park Zone","Carnival Night Zone Act 1","Carnival Night Zone Act 2","Chrome Gadget Zone","Death Egg Zone Act 1","Death Egg Zone Act 2","Death Egg Zone Boss","Desert Palace Zone","Endless Mine Zone","Flying Battery Zone Act 1","Flying Battery Zone Act 2","Gumball","Hidden Palace Zone Mini","Hidden Palace Zone","Hydrocity Zone Act 1","Hydrocity Zone Act 2","IceCap Zone Act 1","IceCap Zone Act 2","Launch Base Zone Act 1","Launch Base Zone Act 2 Death Egg","Launch Base Zone Act 2","Lava Reef Zone Act 1","Lava Reef Zone Act 2","Lava Reef Zone Boss","Marble Garden Zone Act 1","Marble Garden Zone Act 2","Mushroom Hill Zone Act 1","Mushroom Hill Zone Act 2 Boss","Mushroom Hill Zone Act 2","Pachinko","Sandopolis Zone Act 1","Sandopolis Zone Act 2","Sky Sanctuary Zone Act 1","Sky Sanctuary Zone Act 2","Slots","The Doomsday Zone"];
+var objects=["1","2","7","8","13","35","64","72","81","108","133","142"];
+function db(){return new Promise(function(ok,no){if(!global.indexedDB)return no(Error("IndexedDB unavailable"));var r=indexedDB.open(DB,1);r.onupgradeneeded=function(){if(!r.result.objectStoreNames.contains(STORE))r.result.createObjectStore(STORE);};r.onsuccess=function(){ok(r.result);};r.onerror=function(){no(r.error);};});}
+function get(k){return db().then(function(d){return new Promise(function(ok,no){var t=d.transaction(STORE,"readonly"),r=t.objectStore(STORE).get(k);r.onsuccess=function(){ok(r.result);};r.onerror=function(){no(r.error);};t.oncomplete=function(){d.close();};});});}
+function put(k,v){return db().then(function(d){return new Promise(function(ok,no){var t=d.transaction(STORE,"readwrite");t.objectStore(STORE).put(v,k);t.oncomplete=function(){d.close();ok();};t.onerror=function(){d.close();no(t.error);};});});}
+function del(k){return db().then(function(d){return new Promise(function(ok,no){var t=d.transaction(STORE,"readwrite");t.objectStore(STORE).delete(k);t.oncomplete=function(){d.close();ok();};t.onerror=function(){d.close();no(t.error);};});});}
+function cb(p,done,fail){p.then(function(v){if(typeof done==="function")done(v);}).catch(function(e){console.error("[Our Sonic storage]",e);if(typeof fail==="function")fail(e);});}
+function bundled(path){return fetch(path).then(function(r){if(!r.ok)throw Error("Could not load "+path+" ("+r.status+")");return r.text();});}
+global.OurSonic=global.OurSonic||{};global.OurSonic.SonicLevels={
+getLevels:function(done,fail){cb(get("level-names").then(function(saved){return levels.concat(saved||[]).filter(function(n,i,a){return a.indexOf(n)===i;});}),done,fail);},
+getLevel:function(name,done,fail){cb(get("level:"+name).then(function(v){return typeof v==="string"?v:bundled("Content/levels/"+encodeURIComponent(name)+".js");}),done,fail);},
+saveLevel:function(value,done,fail){var name="My Level "+new Date().toLocaleString();cb(Promise.all([put("level:"+name,value),get("level-names")]).then(function(a){var names=a[1]||[];names.push(name);return put("level-names",names).then(function(){return name;});}),done,fail);},
+SaveLevelInformation:function(name,value,done,fail){cb(put("level:"+name,value),done,fail);},
+getAllObjects:function(done,fail){cb(get("object-names").then(function(saved){return objects.concat(saved||[]).filter(function(n,i,a){return a.indexOf(n)===i;});}),done,fail);},
+getObject:function(name,done,fail){cb(get("object:"+name).then(function(v){return typeof v==="string"?v:bundled("Content/objects/"+encodeURIComponent(name)+".js");}),done,fail);},
+saveObject:function(name,oldName,value,done,fail){cb(Promise.all([put("object:"+name,value),get("object-names"),oldName!==name?del("object:"+oldName):Promise.resolve()]).then(function(a){var names=(a[1]||[]).filter(function(n){return n!==oldName&&n!==name;});names.push(name);return put("object-names",names);}),done,fail);}
+};
+// Legacy canvas handlers expect mouse coordinates, not TouchEvent.touches.
+function forwardTouch(e,type){var p=e.changedTouches&&e.changedTouches[0]||e.touches&&e.touches[0];if(!p)return;e.preventDefault();e.target.dispatchEvent(new MouseEvent(type,{bubbles:true,cancelable:true,view:global,clientX:p.clientX,clientY:p.clientY,screenX:p.screenX,screenY:p.screenY,button:0,buttons:type==="mouseup"?0:1}));}
+document.addEventListener("touchstart",function(e){forwardTouch(e,"mousedown");},{capture:true,passive:false});
+document.addEventListener("touchmove",function(e){forwardTouch(e,"mousemove");},{capture:true,passive:false});
+document.addEventListener("touchend",function(e){forwardTouch(e,"mouseup");},{capture:true,passive:false});
+function code(k){return k===" "?32:({ArrowLeft:37,ArrowUp:38,ArrowRight:39,ArrowDown:40})[k]||0;}
+function key(k,type){var e=new KeyboardEvent(type,{key:k,bubbles:true,cancelable:true}),c=code(k);try{Object.defineProperty(e,"keyCode",{get:function(){return c;}});Object.defineProperty(e,"which",{get:function(){return c;}});}catch(_){}document.dispatchEvent(e);}
+document.addEventListener("DOMContentLoaded",function(){var root=document.getElementById("touchControls");if(!root)return;root.querySelectorAll("[data-key]").forEach(function(b){var k=b.getAttribute("data-key");b.addEventListener("pointerdown",function(e){e.preventDefault();if(b.setPointerCapture)b.setPointerCapture(e.pointerId);key(k,"keydown");});function up(e){e.preventDefault();key(k,"keyup");}b.addEventListener("pointerup",up);b.addEventListener("pointercancel",up);b.addEventListener("lostpointercapture",up);b.addEventListener("contextmenu",function(e){e.preventDefault();});});});
+})(window);
