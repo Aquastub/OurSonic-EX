@@ -21,6 +21,7 @@ set(OURSONIC_SOURCES
     src/engine/Game.cpp
     src/world/Chunk.cpp
     src/world/ChunkWorld.cpp
+    src/world/LegacyLevelData.cpp
 )
 
 if(ANDROID)
