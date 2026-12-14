@@ -40,8 +40,6 @@ jobs:
           node-version: 22
       - uses: dtolnay/rust-toolchain@stable
       - run: npm install
-      - name: Generate application icons
-        run: npx tauri icon src-tauri/icons/app.svg
       - name: Build desktop app
         run: npm run build
       - name: Upload desktop packages
