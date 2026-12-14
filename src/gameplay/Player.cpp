@@ -4,98 +4,99 @@
 namespace OurSonic {
 namespace {
 constexpr float Pi=3.14159265358979323846F;
+constexpr float Tau=2.0F*Pi;
 float approach(float v,float target,float amount){if(v<target)return std::min(v+amount,target);return std::max(v-amount,target);}
-SensorHit cast(const ChunkWorld& world,float sx,float sy,int dx,int dy,int length){
- SensorHit hit;hit.x=int(std::floor(sx));hit.y=int(std::floor(sy));
- for(int d=1;d<=length;++d){int px=int(std::floor(sx+dx*d)),py=int(std::floor(sy+dy*d));if(world.solidAt(px,py)){hit.x=px;hit.y=py;hit.distance=d;hit.angle=world.angleAt(px,py);hit.hit=true;break;}}
- return hit;
-}
-RotationMode modeForAngle(std::uint8_t a){
- if(a<=0x22||a>=0xDE)return RotationMode::Floor;
- if(a>0x22&&a<0x56)return RotationMode::LeftWall;
- if(a>=0x56&&a<0xA1)return RotationMode::Ceiling;
- return RotationMode::RightWall;
-}
-void basis(RotationMode m,int& tx,int& ty,int& nx,int& ny){
- switch(m){
- case RotationMode::Floor:tx=1;ty=0;nx=0;ny=1;break;
- case RotationMode::LeftWall:tx=0;ty=1;nx=-1;ny=0;break;
- case RotationMode::Ceiling:tx=-1;ty=0;nx=0;ny=-1;break;
- case RotationMode::RightWall:tx=0;ty=-1;nx=1;ny=0;break;
- }
+float wrapAngle(float a){while(a<0)a+=256.0F;while(a>=256.0F)a-=256.0F;return a;}
+RotationMode modeForAngle(float a){a=wrapAngle(a);if(a<=34||a>=222)return RotationMode::Floor;if(a>34&&a<86)return RotationMode::LeftWall;if(a>=86&&a<=161)return RotationMode::Ceiling;return RotationMode::RightWall;}
+struct Basis{float tx,ty,nx,ny;};
+Basis basis(float angle){const float r=angle*Tau/256.0F;return {std::cos(r),-std::sin(r),std::sin(r),std::cos(r)};}
+SensorHit cast(const ChunkWorld& world,float sx,float sy,float dx,float dy,int length){
+ SensorHit h;h.x=int(std::floor(sx));h.y=int(std::floor(sy));
+ for(int d=1;d<=length;++d){const int px=int(std::floor(sx+dx*d)),py=int(std::floor(sy+dy*d));if(world.solidAt(px,py)){h.x=px;h.y=py;h.distance=d;h.angle=world.angleAt(px,py);h.hit=true;break;}}
+ return h;
 }
 }
-void Player::reset(float x,float y){x_=x;y_=y;xSpeed_=ySpeed_=groundSpeed_=0;angle_=255;grounded_=false;jumpWasDown_=false;mode_=RotationMode::Floor;sensors_={};}
-void Player::update(const ChunkWorld& world,const PlayerInput& input,double dt){
+void Player::reset(float x,float y){x_=x;y_=y;xSpeed_=ySpeed_=groundSpeed_=0;angle_=255;spinDashCharge_=0;grounded_=rolling_=spinDashCharging_=jumpWasDown_=false;facingRight_=true;mode_=RotationMode::Floor;sensors_={};}
+void Player::update(const ChunkWorld& world,const PlayerInput& in,double dt){
  const float frame=float(std::clamp(dt*60.0,0.0,2.0));
- constexpr float acc=.046875F,frc=.046875F,dec=.5F,air=.09375F,gravity=.21875F,jump=-6.5F,top=6.0F;
- int tx,ty,nx,ny;basis(mode_,tx,ty,nx,ny);
+ constexpr float acc=.046875F,dec=.5F,frc=.046875F,rdec=.125F,rfrc=.0234375F,slp=.125F,slpRollUp=.078125F,slpRollDown=.3125F,jmp=-6.5F,gravity=.21875F,air=.09375F,top=6.0F;
+ const bool jumpPressed=in.jump&&!jumpWasDown_;
  if(grounded_){
-  if(input.left==input.right)groundSpeed_=approach(groundSpeed_,0,frc*frame);
-  else if(input.right){if(groundSpeed_<0)groundSpeed_=approach(groundSpeed_,0,dec*frame);else groundSpeed_=std::min(top,groundSpeed_+acc*frame);}
-  else {if(groundSpeed_>0)groundSpeed_=approach(groundSpeed_,0,dec*frame);else groundSpeed_=std::max(-top,groundSpeed_-acc*frame);}
-  xSpeed_=groundSpeed_*tx;ySpeed_=groundSpeed_*ty;
-  if(input.jump&&!jumpWasDown_){grounded_=false;xSpeed_+=jump*nx;ySpeed_+=jump*ny;}
+  const Basis b=basis(angle_);
+  if(in.down&&std::abs(groundSpeed_)>1.03125F)rolling_=true;
+  if(in.down&&std::abs(groundSpeed_)<=1.03125F&&!rolling_)spinDashCharging_=true;
+  if(spinDashCharging_&&jumpPressed){spinDashCharge_=std::min(8.0F,spinDashCharge_+2.0F);}
+  if(spinDashCharging_&&!in.down){
+   groundSpeed_=(8.0F+std::floor(spinDashCharge_)/2.0F)*(facingRight_?1.0F:-1.0F);
+   rolling_=true;spinDashCharging_=false;spinDashCharge_=0;
+  }
+  if(!rolling_&&!spinDashCharging_){
+   if(!in.left&&!in.right)groundSpeed_=approach(groundSpeed_,0,frc*frame);
+   const float before=groundSpeed_;
+   groundSpeed_+=(-std::sin(angle_*Tau/256.0F))*slp*frame;
+   if((before<0&&groundSpeed_>0)||(before>0&&groundSpeed_<0)){}
+   if(in.right&&!in.left){facingRight_=true;if(groundSpeed_>=0)groundSpeed_=std::min(top,groundSpeed_+acc*frame);else groundSpeed_+=dec*frame;}
+   if(in.left&&!in.right){facingRight_=false;if(groundSpeed_<=0)groundSpeed_=std::max(-top,groundSpeed_-acc*frame);else groundSpeed_-=dec*frame;}
+  }else if(rolling_){
+   if(in.left&&groundSpeed_>0)groundSpeed_=std::max(0.0F,groundSpeed_-rdec*frame);
+   if(in.right&&groundSpeed_<0)groundSpeed_=std::min(0.0F,groundSpeed_+rdec*frame);
+   groundSpeed_=approach(groundSpeed_,0,rfrc*frame);
+   const float s=std::sin(angle_*Tau/256.0F);
+   groundSpeed_+=((s*groundSpeed_>0)?-slpRollUp:-slpRollDown)*s*frame;
+   groundSpeed_=std::clamp(groundSpeed_,-top*2.5F,top*2.5F);
+   if(std::abs(groundSpeed_)<.53125F)rolling_=false;
+  }
+  if(jumpPressed&&!in.down&&!spinDashCharging_){
+   xSpeed_=jmp*std::sin(angle_*Tau/256.0F)+groundSpeed_*std::cos(angle_*Tau/256.0F);
+   ySpeed_=jmp*std::cos(angle_*Tau/256.0F)-groundSpeed_*std::sin(angle_*Tau/256.0F);
+   grounded_=false;rolling_=true;
+  }else{
+   xSpeed_=groundSpeed_*b.tx;ySpeed_=groundSpeed_*b.ty;
+  }
  }else{
-  if(input.left&&!input.right)xSpeed_-=air*frame;
-  if(input.right&&!input.left)xSpeed_+=air*frame;
-  xSpeed_=std::clamp(xSpeed_,-top,top);xSpeed_+=gravity*frame*nx;ySpeed_+=gravity*frame*ny;
+  if(in.right&&!in.left)xSpeed_+=air*frame;
+  if(in.left&&!in.right)xSpeed_-=air*frame;
+  xSpeed_=std::clamp(xSpeed_,-top,top);
+  ySpeed_=std::min(16.0F,ySpeed_+gravity*frame);
+  if(ySpeed_<0&&ySpeed_>-4&&std::abs(xSpeed_)>.125F)xSpeed_*=std::pow(.96875F,frame);
+  // The original controller gradually returns the airborne sprite angle to level.
+  float delta=255.0F-angle_;if(delta>128)delta-=256;if(delta<-128)delta+=256;
+  angle_=wrapAngle(angle_+std::clamp(delta,-2.0F*frame,2.0F*frame));
+  mode_=RotationMode::Floor;
  }
- jumpWasDown_=input.jump;
- // Four-direction sensor bank: two floor, two ceiling, two left-wall, two right-wall probes.
+ jumpWasDown_=in.jump;
+ const float halfN=rolling_?9.0F:18.0F,halfT=rolling_?7.0F:9.0F;
+ const float nx=grounded_?basis(angle_).nx:0.0F,ny=grounded_?basis(angle_).ny:1.0F;
+ const float tx=grounded_?basis(angle_).tx:1.0F,ty=grounded_?basis(angle_).ty:0.0F;
  const float nextX=x_+xSpeed_*frame,nextY=y_+ySpeed_*frame;
- sensors_[0]=cast(world,nextX-7,nextY+18,0,1,24);
- sensors_[1]=cast(world,nextX+7,nextY+18,0,1,24);
- sensors_[2]=cast(world,nextX-7,nextY-18,0,-1,24);
- sensors_[3]=cast(world,nextX+7,nextY-18,0,-1,24);
- sensors_[4]=cast(world,nextX-9,nextY-10,-1,0,18);
- sensors_[5]=cast(world,nextX-9,nextY+10,-1,0,18);
- sensors_[6]=cast(world,nextX+9,nextY-10,1,0,18);
- sensors_[7]=cast(world,nextX+9,nextY+10,1,0,18);
- // Resolve the active surface using two tangent-offset normal probes and two side probes.
- basis(mode_,tx,ty,nx,ny);
- const float halfTangent=7.0F;
- const float halfNormal=(mode_==RotationMode::Floor||mode_==RotationMode::Ceiling)?18.0F:9.0F;
- float resolvedX=nextX,resolvedY=nextY;
- const float tangentVelocity=xSpeed_*tx+ySpeed_*ty;
- const float normalVelocity=xSpeed_*nx+ySpeed_*ny;
- auto sideA=cast(world,nextX-tx*halfTangent+nx*halfNormal,nextY-ty*halfTangent+ny*halfNormal,tx,ty,18);
- auto sideB=cast(world,nextX+tx*halfTangent+nx*halfNormal,nextY+ty*halfTangent+ny*halfNormal,tx,ty,18);
- if(tangentVelocity>0&&sideA.hit&&sideA.distance<=std::max(1,int(std::ceil(tangentVelocity*frame)))){resolvedX=float(sideA.x)-tx*halfTangent-.01F*tx;resolvedY=float(sideA.y)-ty*halfTangent-.01F*ty;xSpeed_=ySpeed_=0;if(grounded_)groundSpeed_=0;}
- else if(tangentVelocity<0&&sideB.hit&&sideB.distance<=std::max(1,int(std::ceil(-tangentVelocity*frame)))){resolvedX=float(sideB.x)+tx*halfTangent+.01F*tx;resolvedY=float(sideB.y)+ty*halfTangent+.01F*ty;xSpeed_=ySpeed_=0;if(grounded_)groundSpeed_=0;}
- if(normalVelocity>0){
-  auto surfaceA=cast(world,resolvedX-tx*halfTangent+nx*halfNormal,resolvedY-ty*halfTangent+ny*halfNormal,nx,ny,24);
-  auto surfaceB=cast(world,resolvedX+tx*halfTangent+nx*halfNormal,resolvedY+ty*halfTangent+ny*halfNormal,nx,ny,24);
-  SensorHit best=!surfaceA.hit?surfaceB:(!surfaceB.hit?surfaceA:(surfaceA.distance<=surfaceB.distance?surfaceA:surfaceB));
-  if(best.hit&&best.distance<=std::max(1,int(std::ceil(normalVelocity*frame))+1)){
-   resolvedX=float(best.x)-nx*halfNormal;resolvedY=float(best.y)-ny*halfNormal;xSpeed_-=normalVelocity*nx;ySpeed_-=normalVelocity*ny;grounded_=true;angle_=float(best.angle);mode_=modeForAngle(best.angle);
-   int ntx,nty,nnx,nny;basis(mode_,ntx,nty,nnx,nny);groundSpeed_=xSpeed_*ntx+ySpeed_*nty;
-  }else grounded_=false;
- }else if(normalVelocity<0){
-  auto headA=cast(world,resolvedX-tx*halfTangent-nx*halfNormal,resolvedY-ty*halfTangent-ny*halfNormal,-nx,-ny,24);
-  auto headB=cast(world,resolvedX+tx*halfTangent-nx*halfNormal,resolvedY+ty*halfTangent-ny*halfNormal,-nx,-ny,24);
-  if((headA.hit&&headA.distance<=std::max(1,int(std::ceil(-normalVelocity*frame))))||(headB.hit&&headB.distance<=std::max(1,int(std::ceil(-normalVelocity*frame)))) ){xSpeed_-=normalVelocity*nx;ySpeed_-=normalVelocity*ny;}
-  grounded_=false;
- }
- x_=resolvedX;y_=resolvedY;
- // Probe the active surface normal so all four rotation modes can stay attached to their surface.
- basis(mode_,tx,ty,nx,ny);
+ sensors_[0]=cast(world,nextX-7,nextY+halfN,0,1,24);sensors_[1]=cast(world,nextX+7,nextY+halfN,0,1,24);
+ sensors_[2]=cast(world,nextX-7,nextY-halfN,0,-1,24);sensors_[3]=cast(world,nextX+7,nextY-halfN,0,-1,24);
+ sensors_[4]=cast(world,nextX-9,nextY-10,-1,0,18);sensors_[5]=cast(world,nextX-9,nextY+10,-1,0,18);
+ sensors_[6]=cast(world,nextX+9,nextY-10,1,0,18);sensors_[7]=cast(world,nextX+9,nextY+10,1,0,18);
+ x_=nextX;y_=nextY;
  if(grounded_){
-  const float halfTangent=(mode_==RotationMode::Floor||mode_==RotationMode::Ceiling)?7.0F:7.0F;
-  const float halfNormal=(mode_==RotationMode::Floor||mode_==RotationMode::Ceiling)?18.0F:9.0F;
-  auto a=cast(world,x_-tx*halfTangent+nx*halfNormal,y_-ty*halfTangent+ny*halfNormal,nx,ny,10);
-  auto b=cast(world,x_+tx*halfTangent+nx*halfNormal,y_+ty*halfTangent+ny*halfNormal,nx,ny,10);
-  SensorHit best=!a.hit?b:(!b.hit?a:(a.distance<=b.distance?a:b));
-  if(best.hit){x_=float(best.x)-nx*halfNormal;y_=float(best.y)-ny*halfNormal;angle_=float(best.angle);RotationMode nextMode=modeForAngle(best.angle);if(nextMode!=mode_){mode_=nextMode;}}
-  else grounded_=false;
+  const float tangentSpeed=xSpeed_*tx+ySpeed_*ty;
+  if(tangentSpeed>0){auto wall=cast(world,x_+tx*halfT+nx*halfN,y_+ty*halfT+ny*halfN,tx,ty,int(std::ceil(tangentSpeed*frame))+2);if(wall.hit){x_-=tx*float(wall.distance);y_-=ty*float(wall.distance);groundSpeed_=0;}}
+  else if(tangentSpeed<0){auto wall=cast(world,x_-tx*halfT+nx*halfN,y_-ty*halfT+ny*halfN,-tx,-ty,int(std::ceil(-tangentSpeed*frame))+2);if(wall.hit){x_+=tx*float(wall.distance);y_+=ty*float(wall.distance);groundSpeed_=0;}}
  }
+ // Two foot/side probes follow the actual encoded surface normal, including intermediate slopes.
+ const Basis active=basis(angle_);
+ const float supportN=rolling_?9.0F:18.0F;
+ auto a=cast(world,x_-active.tx*halfT+active.nx*supportN,y_-active.ty*halfT+active.ny*supportN,active.nx,active.ny,grounded_?12:28);
+ auto b=cast(world,x_+active.tx*halfT+active.nx*supportN,y_+active.ty*halfT+active.ny*supportN,active.nx,active.ny,grounded_?12:28);
+ SensorHit best=!a.hit?b:(!b.hit?a:(a.distance<=b.distance?a:b));
+ const float normalSpeed=xSpeed_*active.nx+ySpeed_*active.ny;
+ if(best.hit&&normalSpeed>=0&&best.distance<=std::max(2,int(std::ceil(normalSpeed*frame))+2)){
+  x_=float(best.x)-active.nx*supportN;y_=float(best.y)-active.ny*supportN;
+  angle_=float(best.angle);mode_=modeForAngle(angle_);grounded_=true;
+  const Basis landed=basis(angle_);groundSpeed_=xSpeed_*landed.tx+ySpeed_*landed.ty;xSpeed_=groundSpeed_*landed.tx;ySpeed_=groundSpeed_*landed.ty;
+ }else if(normalSpeed>0||!best.hit){grounded_=false;}
 }
 void Player::render(SDL_Renderer* r,float cx,float cy,float z)const{
- if(!r)return;
- SDL_FRect body{(x_-RadiusX-cx)*z,(y_-RadiusY-cy)*z,RadiusX*2*z,RadiusY*2*z};
- SDL_SetRenderDrawColor(r,25,91,220,255);SDL_RenderFillRect(r,&body);
- SDL_FRect eye{(x_+2-cx)*z,(y_-10-cy)*z,3*z,3*z};SDL_SetRenderDrawColor(r,255,255,255,255);SDL_RenderFillRect(r,&eye);
- const SDL_Color colors[8]={{40,230,90,255},{40,230,90,255},{255,180,30,255},{255,180,30,255},{220,50,50,255},{220,50,50,255},{220,50,50,255},{220,50,50,255}};
- for(std::size_t i=0;i<sensors_.size();++i){const auto& s=sensors_[i];if(!s.hit)continue;SDL_FRect dot{(s.x-cx)*z,(s.y-cy)*z,std::max(2.0F,z*2),std::max(2.0F,z*2)};SDL_SetRenderDrawColor(r,colors[i].r,colors[i].g,colors[i].b,255);SDL_RenderFillRect(r,&dot);}
+ if(!r)return;const float halfN=rolling_?9.0F:18.0F,halfT=rolling_?9.0F:9.0F;const Basis b=basis(angle_);
+ const float px[4]={-halfT,halfT,halfT,-halfT},py[4]={-halfN,-halfN,halfN,halfN};
+ SDL_Vertex v[4];for(int i=0;i<4;++i){v[i].position={(x_+b.tx*px[i]+b.nx*py[i]-cx)*z,(y_+b.ty*px[i]+b.ny*py[i]-cy)*z};v[i].color={25,91,220,255};v[i].tex_coord={0,0};}
+ const int indices[6]={0,1,2,0,2,3};SDL_RenderGeometry(r,nullptr,v,4,indices,6);
+ for(const auto& s:sensors_)if(s.hit){SDL_FRect dot{(s.x-cx)*z,(s.y-cy)*z,std::max(2.0F,z*2),std::max(2.0F,z*2)};SDL_SetRenderDrawColor(r,40,230,90,255);SDL_RenderFillRect(r,&dot);}
 }
 }
