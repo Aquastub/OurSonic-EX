@@ -13,8 +13,9 @@ in small, buildable steps.
 | Player movement/sensor prototype | `src/gameplay/Player.cpp` | Initial native implementation; parity work ongoing |
 | `SonicEngine.js` frame loop | `src/engine/Game.cpp` | SDL3 fixed-step loop |
 | Existing world prototype | `src/world/Chunk*.cpp` | Native chunk storage/editor foundation |
+| Legacy level schema | `src/world/LegacyLevelData.hpp` | Typed source-format model and layout validation |
 
-## First incremental conversion
+## First incremental conversion: player physics
 
 The first parity step centralizes the exact physics values currently set by
 JavaScript `Sonic.setVariables(water)`:
@@ -38,13 +39,46 @@ JavaScript `Sonic.setVariables(water)`:
 yet detect water regions, so this input remains false until water collision and
 level metadata are ported.
 
+## Legacy level format: confirmed structure
+
+The original `Content/levels/*.js` files are compacted JSON, not JavaScript
+programs. The legacy `Jsonner.get()` writer stores a short replacement dictionary
+before the JSON body. The native importer must reverse that dictionary before
+parsing JSON; it must not rewrite the source files.
+
+The source loader in `javascript/UIManager.js` confirms these layouts:
+
+- `Tiles`: base64-encoded 8×8 tile pixel data.
+- `Blocks`: four tile references per block. Each reference carries `Tile`,
+  `Palette`, `Priority`, `XFlip`, and `YFlip`.
+- `Chunks`: 64 flat cells per chunk. Flat index `p` maps to
+  `x = p % 8`, `y = floor(p / 8)`; each cell carries `Block`, `Solid1`,
+  `Solid2`, `XFlip`, and `YFlip`.
+- `Foreground` and `Background`: encoded numeric maps with independent
+  width/height fields. The loader expands each to row-major cells at
+  `x + y * width`.
+- `HeightMaps`: 16 samples per mask. All-zero masks are empty; all-16 masks
+  are full; other masks are profiles.
+- `CollisionIndexes1`, `CollisionIndexes2`, and `Angles`: encoded numeric
+  lookup tables used with the two solidity layers.
+- `Rings`, `Objects`, `StartPositions`, `Palette`, `Animations`, and
+  `AnimatedFiles`: independent level data that must remain available to later
+  gameplay and rendering stages.
+
+`LegacyLevelData.hpp` models these records separately from the existing
+128×128 pixel chunk prototype. This is intentional: a legacy 128×128 world
+chunk is made from an 8×8 grid of 16×16 blocks, not a bitmap chunk. The new
+model also preserves encoded tile assets and map/index payloads until their
+decoders are implemented.
+
 ## Next conversion steps
 
-1. Port the original level schema: tiles, blocks, chunks, chunk map, rings,
-   objects, height maps, collision indexes, and angles.
-2. Add an importer for the original JSON level files without changing them.
-3. Replace the prototype pixel-only collision data with the original tile-piece
-   height-mask and angle semantics, while retaining the editor as a test harness.
+1. Implement the compact-dictionary decoder and a bounded JSON reader for the
+   original level files.
+2. Decode numeric map/index payloads and base64 tile pixels without changing
+   source data.
+3. Build native tile, block, chunk, and height-mask rendering/collision from
+   the typed legacy model.
 4. Port the original sensor ordering and rotation modes with reference tests.
 5. Port rings, object frameworks, animations, and parallax backgrounds.
 6. Rebuild the original editor panels and save/export workflow.
@@ -52,4 +86,5 @@ level metadata are ported.
 ## Compatibility rule
 
 Do not delete, rename, or reinterpret original `Content/` data during migration.
-Native loaders should be additive and should fail safely on unsupported data.
+Native loaders should be additive and should fail safely on malformed or
+unsupported data.
