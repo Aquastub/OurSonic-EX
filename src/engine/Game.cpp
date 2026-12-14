@@ -8,7 +8,12 @@ bool Game::initialize(){if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_GAME
  char* pref=SDL_GetPrefPath("Aquastub","OurSonicEX");
  if(pref){projectPath_=std::string(pref)+"level.oscn";SDL_free(pref);}
 #endif
- world_.createDemoWorld(renderer_);running_=true;return true;}
+ world_.createDemoWorld(renderer_);
+#ifdef __ANDROID__
+ playMode_=true;
+ player_.reset(64,190);
+#endif
+ running_=true;return true;}
 void Game::run(){constexpr double step=1.0/60.0;double acc=0;Uint64 prev=SDL_GetPerformanceCounter();double freq=double(SDL_GetPerformanceFrequency());while(running_){Uint64 now=SDL_GetPerformanceCounter();acc+=std::min(double(now-prev)/freq,.25);prev=now;processEvents();while(acc>=step){update(step);acc-=step;}render();}}
 void Game::processEvents(){SDL_Event e;while(SDL_PollEvent(&e)){if(e.type==SDL_EVENT_QUIT||(e.type==SDL_EVENT_KEY_DOWN&&e.key.key==SDLK_ESCAPE)){running_=false;continue;}
  if(e.type==SDL_EVENT_KEY_DOWN&&!e.key.repeat){switch(e.key.key){case SDLK_F2:playMode_=!playMode_;player_.reset(64,190);SDL_Log(playMode_?"Gameplay mode":"Chunk editor mode");break;case SDLK_1:tool_=Tool::Paint;SDL_Log("Tool: pixel paint");break;case SDLK_2:tool_=Tool::Collision;SDL_Log("Tool: collision");break;case SDLK_3:tool_=Tool::Angle;SDL_Log("Tool: surface angle (click to rotate 8 units)");break;
@@ -33,7 +38,13 @@ void Game::update(double dt){if(!playMode_)return;const bool* keys=SDL_GetKeyboa
   if(y>=.43F&&y<=.66F&&x>=.08F&&x<.29F)input.down=true;
   if(y>.60F&&x>.78F)input.jump=true;
  }
- player_.update(world_,input,dt);}
+ player_.update(world_,input,dt);
+#ifdef __ANDROID__
+ int viewW=0,viewH=0;SDL_GetRenderOutputSize(renderer_,&viewW,&viewH);
+ cameraX_=player_.x()-float(viewW)/(2.0F*zoom_);
+ cameraY_=player_.y()-float(viewH)/(2.0F*zoom_);
+#endif
+}
 void Game::render(){SDL_SetRenderDrawColor(renderer_,104,177,232,255);SDL_RenderClear(renderer_);world_.render(renderer_,cameraX_,cameraY_,zoom_);if(playMode_){player_.render(renderer_,cameraX_,cameraY_,zoom_);renderTouchControls();}SDL_RenderPresent(renderer_);}
 void Game::shutdown(){world_.clear();if(renderer_)SDL_DestroyRenderer(renderer_);if(window_)SDL_DestroyWindow(window_);renderer_=nullptr;window_=nullptr;SDL_Quit();}
 }
