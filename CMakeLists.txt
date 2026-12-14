@@ -15,12 +15,21 @@ FetchContent_Declare(SDL3
 )
 FetchContent_MakeAvailable(SDL3)
 
-add_executable(oursonic
+set(OURSONIC_SOURCES
     src/main.cpp
     src/gameplay/Player.cpp
     src/engine/Game.cpp
     src/world/Chunk.cpp
     src/world/ChunkWorld.cpp
 )
-target_include_directories(oursonic PRIVATE src)
-target_link_libraries(oursonic PRIVATE SDL3::SDL3)
+
+if(ANDROID)
+    add_library(main SHARED ${OURSONIC_SOURCES})
+    set_target_properties(main PROPERTIES OUTPUT_NAME main)
+    target_link_libraries(main PRIVATE SDL3::SDL3)
+else()
+    add_executable(oursonic ${OURSONIC_SOURCES})
+    target_link_libraries(oursonic PRIVATE SDL3::SDL3)
+endif()
+
+target_include_directories(${ANDROID} PRIVATE src)
