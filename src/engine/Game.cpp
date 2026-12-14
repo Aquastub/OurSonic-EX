@@ -49,6 +49,7 @@ void Game::render(){SDL_SetRenderDrawColor(renderer_,104,177,232,255);SDL_Render
 void Game::shutdown(){world_.clear();if(renderer_)SDL_DestroyRenderer(renderer_);if(window_)SDL_DestroyWindow(window_);renderer_=nullptr;window_=nullptr;SDL_Quit();}
 }
 
+namespace OurSonic {
 void Game::renderTouchControls(){
 #ifdef __ANDROID__
  int w=0,h=0;if(!SDL_GetRenderOutputSize(renderer_,&w,&h))return;
@@ -65,4 +66,5 @@ void Game::renderTouchControls(){
  button(.825F,.65F,.14F,.27F,"JUMP");
  SDL_SetRenderDrawBlendMode(renderer_,SDL_BLENDMODE_NONE);
 #endif
+}
 }
