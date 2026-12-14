@@ -1,0 +1,92 @@
+name: Build Our Sonic Apps
+
+on:
+  push:
+    branches: [master, app-port]
+    paths:
+      - "index.html"
+      - "app-shell.css"
+      - "javascript/**"
+      - "Content/**"
+      - "assets/**"
+      - "lib/**"
+      - "package.json"
+      - "src-tauri/**"
+      - ".github/workflows/build-app.yml"
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Desktop - ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev patchelf
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm install
+      - name: Generate application icons
+        run: npx tauri icon src-tauri/icons/app.svg
+      - name: Build desktop app
+        run: npm run build
+      - name: Upload desktop packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: our-sonic-desktop-${{ runner.os }}
+          path: |
+            src-tauri/target/release/bundle/**/*.msi
+            src-tauri/target/release/bundle/**/*.exe
+            src-tauri/target/release/bundle/**/*.deb
+            src-tauri/target/release/bundle/**/*.AppImage
+            src-tauri/target/release/bundle/**/*.dmg
+            src-tauri/target/release/bundle/**/*.app
+          if-no-files-found: error
+
+  android:
+    name: Android APK
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android, armv7-linux-androideabi, i686-linux-android, x86_64-linux-android
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK and NDK
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-35" "ndk;27.0.12077973"
+      - run: npm install
+      - name: Generate application icons
+        run: npx tauri icon src-tauri/icons/app.svg
+      - name: Initialize Android project
+        run: npm run android:init
+      - name: Build APK
+        run: npm run android:build
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: our-sonic-android-apk
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
