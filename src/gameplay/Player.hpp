@@ -1,11 +1,12 @@
 #pragma once
 #include "world/ChunkWorld.hpp"
+#include "gameplay/PhysicsProfile.hpp"
 #include <SDL3/SDL.h>
 #include <array>
 #include <cstdint>
 namespace OurSonic {
 enum class RotationMode : std::uint8_t { Floor, LeftWall, Ceiling, RightWall };
-struct PlayerInput { bool left=false,right=false,down=false,jump=false; };
+struct PlayerInput { bool left=false,right=false,down=false,jump=false,underwater=false; };
 struct SensorHit { int x=0,y=0,distance=-1;std::uint8_t angle=0;bool hit=false; };
 class Player {
 public:
