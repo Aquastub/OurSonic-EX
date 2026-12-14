@@ -1,4 +1,5 @@
 #include "gameplay/Player.hpp"
+#include "gameplay/PhysicsProfile.hpp"
 #include <algorithm>
 #include <cmath>
 namespace OurSonic {
@@ -19,7 +20,11 @@ SensorHit cast(const ChunkWorld& world,float sx,float sy,float dx,float dy,int l
 void Player::reset(float x,float y){x_=x;y_=y;xSpeed_=ySpeed_=groundSpeed_=0;angle_=255;spinDashCharge_=0;grounded_=rolling_=spinDashCharging_=jumpWasDown_=false;facingRight_=true;mode_=RotationMode::Floor;sensors_={};}
 void Player::update(const ChunkWorld& world,const PlayerInput& in,double dt){
  const float frame=float(std::clamp(dt*60.0,0.0,2.0));
- constexpr float acc=.046875F,dec=.5F,frc=.046875F,rdec=.125F,rfrc=.0234375F,slp=.125F,slpRollUp=.078125F,slpRollDown=.3125F,jmp=-6.5F,gravity=.21875F,air=.09375F,top=6.0F;
+ const PhysicsProfile physics = PhysicsProfile::forWater(in.underwater);
+ const float acc=physics.acceleration, dec=physics.deceleration, frc=physics.friction;
+ const float rdec=physics.rollingDeceleration, rfrc=physics.rollingFriction;
+ const float slp=physics.slopeFactor, slpRollUp=physics.rollingSlopeUp, slpRollDown=physics.rollingSlopeDown;
+ const float jmp=physics.jumpImpulse, gravity=physics.gravity, air=physics.airAcceleration, top=physics.topSpeed;
  const bool jumpPressed=in.jump&&!jumpWasDown_;
  if(grounded_){
   const Basis b=basis(angle_);
