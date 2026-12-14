@@ -18,7 +18,7 @@ getObject:function(name,done,fail){cb(get("object:"+name).then(function(v){retur
 saveObject:function(name,oldName,value,done,fail){cb(Promise.all([put("object:"+name,value),get("object-names"),oldName!==name?del("object:"+oldName):Promise.resolve()]).then(function(a){var names=(a[1]||[]).filter(function(n){return n!==oldName&&n!==name;});names.push(name);return put("object-names",names);}),done,fail);}
 };
 // Legacy canvas handlers expect mouse coordinates, not TouchEvent.touches.
-function forwardTouch(e,type){var p=e.changedTouches&&e.changedTouches[0]||e.touches&&e.touches[0];if(!p)return;e.preventDefault();e.target.dispatchEvent(new MouseEvent(type,{bubbles:true,cancelable:true,view:global,clientX:p.clientX,clientY:p.clientY,screenX:p.screenX,screenY:p.screenY,button:0,buttons:type==="mouseup"?0:1}));}
+function forwardTouch(e,type){var p=e.changedTouches&&e.changedTouches[0]||e.touches&&e.touches[0];if(!p)return;e.preventDefault();e.stopImmediatePropagation();e.target.dispatchEvent(new MouseEvent(type,{bubbles:true,cancelable:true,view:global,clientX:p.clientX,clientY:p.clientY,screenX:p.screenX,screenY:p.screenY,button:0,buttons:type==="mouseup"?0:1}));}
 document.addEventListener("touchstart",function(e){forwardTouch(e,"mousedown");},{capture:true,passive:false});
 document.addEventListener("touchmove",function(e){forwardTouch(e,"mousemove");},{capture:true,passive:false});
 document.addEventListener("touchend",function(e){forwardTouch(e,"mouseup");},{capture:true,passive:false});
