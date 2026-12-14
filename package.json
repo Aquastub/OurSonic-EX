@@ -1,0 +1,1 @@
+{"name":"our-sonic-app","private":true,"version":"0.1.0","description":"Our Sonic for Android and desktop","scripts":{"tauri":"tauri","dev":"tauri dev","build":"tauri build","android:init":"tauri android init","android:build":"tauri android build --apk"},"devDependencies":{"@tauri-apps/cli":"^2.0.0"}}
