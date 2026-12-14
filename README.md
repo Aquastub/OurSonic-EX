@@ -58,3 +58,8 @@ Requires CMake 3.24+, a C++20 compiler, and Git. SDL3 is fetched automatically.
     cmake --build build --config Release
 
 The original JavaScript project remains on master as reference material.
+
+
+## Incremental porting
+
+The original JavaScript engine on `master` remains the behavioral reference. The native port is being expanded incrementally rather than replacing original level concepts with a different format. The first source-parity step adds classic and underwater physics profiles transcribed from `Sonic.js`; see [C++ port status](docs/CPP_PORT_STATUS.md).
